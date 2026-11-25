@@ -369,11 +369,55 @@ private struct LayersHeader: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
             Spacer()
-            IconButton(symbol: isIsolating ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
-                       help: isIsolating ? "Show all layers" : "Show only the selection", isOn: isIsolating, action: toggleIsolation)
+            FunnelButton(isOn: isIsolating, action: toggleIsolation)
         }
         .padding(.leading, 14)
         .padding(.trailing, 8)
         .frame(height: 28)
+    }
+}
+
+/// Toggles "Show Only Selection"; filled and tinted while it is on.
+private struct FunnelButton: View {
+    let isOn: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if isOn {
+                    FunnelShape().fill(.tint)
+                } else {
+                    FunnelShape().stroke(isHovered ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary),
+                                         style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
+                }
+            }
+            .frame(width: 12, height: 12)
+            .frame(width: 22, height: 22)
+            .background(isOn ? AnyShapeStyle(.tint.opacity(0.14)) : AnyShapeStyle(SwiftUI.Color.primary.opacity(isHovered ? 0.08 : 0)),
+                        in: RoundedRectangle(cornerRadius: 5))
+            .contentShape(RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(isOn ? "Show all layers (⌥⇧⌘H)" : "Show only the selection (⌥⇧⌘H)")
+    }
+}
+
+/// A funnel: a wide top narrowing into a short spout.
+private struct FunnelShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.6, y: rect.minY + h * 0.5))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.6, y: rect.maxY - h * 0.08))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.4, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.4, y: rect.minY + h * 0.5))
+        path.closeSubpath()
+        return path
     }
 }
