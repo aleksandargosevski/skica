@@ -52,7 +52,6 @@ struct PaletteView: View {
                         LazyVStack(spacing: 0) {
                             ForEach(Array(results.enumerated()), id: \.element.id) { index, item in
                                 PaletteRow(item: item, isSelected: index == selected)
-                                    .id(index)
                                     .contentShape(Rectangle())
                                     .onTapGesture { item.run(); close() }
                             }
@@ -60,7 +59,9 @@ struct PaletteView: View {
                         .padding(6)
                     }
                     .frame(maxHeight: 380)
-                    .onChange(of: selected) { proxy.scrollTo(selected) }
+                    .onChange(of: results[safe: selected]?.id) { _, id in
+                        if let id { proxy.scrollTo(id) }
+                    }
                 }
             }
         }
