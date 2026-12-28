@@ -19,12 +19,12 @@ public enum FigmaImporter {
         return isKey ? trimmed : nil
     }
 
-    /// Downloads a file and its images and converts it.
+    /// Downloads a file, its images and its Google Fonts that are not installed, and converts it.
     public static func document(fileKey: String, token: String, session: URLSession = .shared) async throws -> Document {
         let file = try await request("files/\(fileKey)?geometry=paths", token: token, session: session)
         let references = try await request("files/\(fileKey)/images", token: token, session: session)
         let urls = ((try JSONSerialization.jsonObject(with: references) as? [String: Any])?["meta"] as? [String: Any])?["images"] as? [String: String] ?? [:]
-        let used = usedImageReferences(in: file)
+        let used = values(of: "imageRef", in: file)
         var images: [String: Data] = [:]
         try await withThrowingTaskGroup(of: (String, Data?).self) { group in
             for (reference, link) in urls where used.contains(reference) {
@@ -39,6 +39,8 @@ public enum FigmaImporter {
                 if let data { images[reference] = data }
             }
         }
+        // Text in a font that cannot be downloaded falls back to Helvetica Neue, like any missing font.
+        _ = await GoogleFonts.install(GoogleFonts.missing(among: values(of: "fontFamily", in: file)))
         return try document(fromFile: file, images: images)
     }
 
@@ -77,9 +79,9 @@ public enum FigmaImporter {
         }
     }
 
-    private static func usedImageReferences(in data: Data) -> Set<String> {
+    private static func values(of key: String, in data: Data) -> Set<String> {
         guard let text = String(data: data, encoding: .utf8) else { return [] }
-        let pattern = try? NSRegularExpression(pattern: #""imageRef"\s*:\s*"([^"]+)""#)
+        let pattern = try? NSRegularExpression(pattern: #""\#(key)"\s*:\s*"([^"]+)""#)
         let range = NSRange(text.startIndex..., in: text)
         return Set(pattern?.matches(in: text, range: range).compactMap { match in
             Range(match.range(at: 1), in: text).map { String(text[$0]) }

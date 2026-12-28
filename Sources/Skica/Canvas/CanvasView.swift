@@ -117,6 +117,13 @@ final class CanvasView: NSView {
         }
         editor.observe { [weak self] change in self?.editorChanged(change) }
         registerForDraggedTypes(ImageImport.draggedTypes)
+        NotificationCenter.default.addObserver(self, selector: #selector(installedFontsChanged),
+                                               name: NSNotification.Name(kCTFontManagerRegisteredFontsChangedNotification as String), object: nil)
+    }
+
+    /// Text in a font that was missing until now can be drawn properly.
+    @objc private func installedFontsChanged() {
+        contentLayer.needsDisplay = true
     }
 
     // MARK: Drag and drop

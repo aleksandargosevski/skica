@@ -12,8 +12,13 @@ final class SkicaDocumentController: NSDocumentController {
         }
         Task {
             do {
+                var failures: [(family: GoogleFonts.Family, error: Error)] = []
+                if url.pathExtension.lowercased() == "svg" {
+                    failures = await GoogleFonts.install(GoogleFonts.missing(among: SVGImporter.fontFamilies(in: try Data(contentsOf: url))))
+                }
                 let model = try await Task.detached(priority: .userInitiated) { try DocumentImport.document(at: url) }.value
                 let document = openUntitled(model, displayName: url.deletingPathExtension().lastPathComponent)
+                (document?.windowControllers.first as? DocumentWindowController)?.showFontFailures(failures)
                 noteNewRecentDocumentURL(url)
                 completionHandler(document, false, nil)
             } catch {

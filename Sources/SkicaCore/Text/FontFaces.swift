@@ -25,7 +25,21 @@ public enum FontFaces {
         return installedFamilies().first { normalize($0) == wanted }
     }
 
-    private static func normalize(_ name: String) -> String {
+    /// The installed face to use for a PostScript name that is not installed itself, e.g.
+    /// `OpenSansRoman-Bold` for `OpenSans-Bold` when Open Sans is there as a variable font.
+    static func substitute(for postScriptName: String, family: String) -> String? {
+        let style = postScriptName.drop { $0 != "-" }.lowercased()
+        let weights = [("thin", 100), ("extralight", 200), ("ultralight", 200), ("light", 300), ("medium", 500), ("semibold", 600),
+                       ("demibold", 600), ("extrabold", 800), ("ultrabold", 800), ("bold", 700), ("black", 900), ("heavy", 900)]
+        let weight = weights.first { style.contains($0.0) }?.1
+        return face(family: family, weight: weight, italic: style.contains("italic") || style.contains("oblique"))
+    }
+
+    static func installedFamilyKeys() -> Set<String> {
+        Set(installedFamilies().map(normalize))
+    }
+
+    static func normalize(_ name: String) -> String {
         name.lowercased().filter { !$0.isWhitespace && $0 != "-" }
     }
 

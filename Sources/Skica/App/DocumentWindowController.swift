@@ -20,6 +20,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
     /// Widths of the side panels; dragging a divider changes them for every window from then on.
     private var panelWidths = PanelWidths.load()
     private var lastCommandLine: String?
+    var hasCheckedFonts = false
     /// Panels hidden by "Canvas Only", restored by toggling it again.
     private var panelsBeforeZen: (layers: Bool, inspector: Bool)?
 
@@ -306,7 +307,14 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
         if !images.isEmpty { insertImages(images, at: center) }
     }
 
+    /// Google Fonts the SVG uses are installed first.
     func insertSVG(_ data: Data, name: String, at center: CGPoint, baseURL: URL? = nil) {
+        installFonts(GoogleFonts.missing(among: SVGImporter.fontFamilies(in: data))) { [weak self] in
+            self?.insertSVGLayers(data, name: name, at: center, baseURL: baseURL)
+        }
+    }
+
+    private func insertSVGLayers(_ data: Data, name: String, at center: CGPoint, baseURL: URL?) {
         do {
             let clipboard = try SVGImporter.clipboard(from: data, name: name, baseURL: baseURL)
             editor.insertImported(clipboard, centeredAt: center, actionName: "Import SVG")
@@ -372,22 +380,6 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
         }
     }
 
-    /// Lists every installed font family; the chosen one keeps the closest weight.
-    func showFontPalette() {
-        guard editor.selectedLayers.contains(where: { $0.textContent != nil }) else { return NSSound.beep() }
-        let items = NSFontManager.shared.availableFontFamilies.map { family in
-            PaletteItem(id: "font-\(family)", title: family, symbol: "textformat", run: { [weak self] in
-                self?.applyTextStyle("Change Font") { style in
-                    var style = style
-                    if let face = style.closestFace(in: family) { style.fontName = face }
-                    return style
-                }
-            })
-        }
-        let palette = PaletteView(placeholder: "Font family…", items: items, search: { _ in [] }) { [weak self] in self?.closeOverlay() }
-        showOverlay(AnyView(palette), alignment: .top)
-    }
-
     // MARK: Prompt
 
     /// Size and position of the selection: `200x120 @ 40,80`.
@@ -424,6 +416,8 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
             case .renamePage(let id):
                 editor.renamePage(id, to: text)
             case .commandLine:
+                let missing = try editor.missingGoogleFamilies(inCommandLine: text)
+                if !missing.isEmpty { return installFontsForPrompt(missing, text: text) }
                 let actions = try editor.run(commandLine: text)
                 lastCommandLine = text
                 actions.forEach(perform)
@@ -433,6 +427,17 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
             closePrompt()
         } catch {
             state.prompt?.error = error.localizedDescription
+        }
+    }
+
+    /// Downloads the fonts a command line needs, then submits it again unless it was closed,
+    /// edited or the selection changed meanwhile.
+    private func installFontsForPrompt(_ families: [GoogleFonts.Family], text: String) {
+        let selection = editor.selection
+        state.prompt?.error = nil
+        installFonts(families, failed: { [weak self] error in self?.state.prompt?.error = error.localizedDescription }) { [weak self] in
+            guard let self, self.state.prompt?.kind == .commandLine, self.state.prompt?.text == text, self.editor.selection == selection else { return }
+            self.submitPrompt(text)
         }
     }
 
@@ -695,6 +700,10 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
     }
 
     // MARK: Window
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        offerMissingFonts()
+    }
 
     func windowDidResignKey(_ notification: Notification) {
         canvas.isSpaceHeld = false

@@ -74,24 +74,6 @@ extension TextStyle {
         return members.first { ($0.first as? String) == fontName }.flatMap { $0[safe: 1] as? String } ?? "Regular"
     }
 
-    /// The face of `family` closest in weight and slant to this style's face.
-    func closestFace(in family: String) -> String? {
-        let manager = NSFontManager.shared
-        guard let members = manager.availableMembers(ofFontFamily: family), !members.isEmpty else { return nil }
-        let weight = manager.weight(of: nsFont)
-        let italic = manager.traits(of: nsFont).contains(.italicFontMask)
-        let best = members.min { lhs, rhs in
-            score(lhs, weight: weight, italic: italic) < score(rhs, weight: weight, italic: italic)
-        }
-        return best?.first as? String
-    }
-
-    private func score(_ member: [Any], weight: Int, italic: Bool) -> Int {
-        let memberWeight = (member[safe: 2] as? NSNumber)?.intValue ?? 5
-        let traits = NSFontTraitMask(rawValue: (member[safe: 3] as? NSNumber)?.uintValue ?? 0)
-        return abs(memberWeight - weight) + (traits.contains(.italicFontMask) == italic ? 0 : 10)
-    }
-
     /// The same family with the trait added or removed, e.g. for ⌘B.
     func converting(_ trait: NSFontTraitMask, on: Bool) -> TextStyle {
         let manager = NSFontManager.shared

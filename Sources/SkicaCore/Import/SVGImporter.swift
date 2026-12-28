@@ -16,6 +16,12 @@ public enum SVGImporter {
         return importer.tree.clipboard(roots: roots)
     }
 
+    /// The first choice of every `font-family` in the SVG, in attributes and CSS.
+    public static func fontFamilies(in data: Data) -> Set<String> {
+        let text = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "&quot;", with: "'")
+        return Set(text.matches(of: #/font-family\s*[:=][\s"']*([^"',;<>{}]+)/#).map { $0.1.trimmingCharacters(in: .whitespacesAndNewlines) })
+    }
+
     /// The SVG's canvas size (from `width`/`height` or the view box), if it declares one.
     public static func canvasSize(of data: Data) -> CGSize? {
         guard let root = try? SVGElement.parse(data) else { return nil }

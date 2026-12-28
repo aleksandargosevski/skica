@@ -95,7 +95,7 @@ Rendering tests can save what they draw with `SKICA_RENDER_OUTPUT=/tmp/render.pn
     hint labels
   - `Geometry/`: the viewport, shape outlines and layer transforms
   - `Input/`: arithmetic in fields, the size-and-position prompt, the `:` command line, fuzzy matching
-  - `Text/`: text runs, Core Text layout and measuring, font lookup
+  - `Text/`: text runs, Core Text layout and measuring, font lookup, Google Fonts
   - `IO/`: the `.skica` file, a zip with `document.json`, and format migrations
   - `Keys/`: commands, keymaps and key sequences
   - `Export/`: export bounds and names, and the SVG writer
@@ -120,6 +120,13 @@ Rendering tests can save what they draw with `SKICA_RENDER_OUTPUT=/tmp/render.pn
   Text layers get text styles (font, size, color, spacing, alignment).
 - **Colors**: with nothing selected the inspector shows the palette and the shared styles. `c` applies a
   palette color, and the command line takes `$name` wherever a color goes.
+
+## Fonts
+
+`⌘T` lists the installed fonts and all of Google Fonts. Choosing a Google font downloads it into
+`~/Library/Fonts`, so it works offline from then on and in every other app too. The command line
+(`font Manrope 16 600`) and SVG and Figma imports download the Google fonts they need, and opening a
+document that uses missing ones offers to. `scripts/update-google-fonts.sh` refreshes the built-in list.
 
 ## Constraints and stacks
 
