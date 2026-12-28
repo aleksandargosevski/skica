@@ -7,31 +7,30 @@ public enum FontFaces {
     /// when no such family is installed.
     public static func face(family: String, weight: Int?, italic: Bool = false) -> String? {
         guard let familyName = installedFamily(matching: family) else { return nil }
-        var traits: [CFString: Any] = [:]
-        if let weight { traits[kCTFontWeightTrait] = coreTextWeight(weight) }
-        if italic { traits[kCTFontSymbolicTrait] = CTFontSymbolicTraits.traitItalic.rawValue }
-        let attributes: [CFString: Any] = [kCTFontFamilyNameAttribute: familyName, kCTFontTraitsAttribute: traits]
-        let descriptor = CTFontDescriptorCreateWithAttributes(attributes as CFDictionary)
-        let font = CTFontCreateWithFontDescriptor(descriptor, 12, nil)
-        guard (CTFontCopyFamilyName(font) as String).lowercased() == familyName.lowercased() else { return nil }
-        return CTFontCopyPostScriptName(font) as String
+        let query = CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: familyName] as CFDictionary)
+        let descriptors = CTFontDescriptorCreateMatchingFontDescriptors(query, nil) as? [CTFontDescriptor] ?? []
+        // Slant matters most, then a normal width over condensed or expanded, then the weight.
+        let ranked = descriptors.map { descriptor -> (rank: (Int, Double, Int), name: String) in
+            let info = TextFontInfo(CTFontCreateWithFontDescriptor(descriptor, 12, nil))
+            let traits = CTFontDescriptorCopyAttribute(descriptor, kCTFontTraitsAttribute) as? NSDictionary
+            let width = (traits?[kCTFontWidthTrait] as? NSNumber)?.doubleValue ?? 0
+            return ((info.isItalic == italic ? 0 : 1, abs(width), abs(info.weight - (weight ?? 400))), info.postScriptName)
+        }
+        return ranked.min { $0.rank < $1.rank }?.name
     }
 
     /// The installed family name matching `name` regardless of case and spaces.
     public static func installedFamily(matching name: String) -> String? {
         let wanted = normalize(name)
-        let families = CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? []
-        return families.first { normalize($0) == wanted }
+        return installedFamilies().first { normalize($0) == wanted }
     }
 
     private static func normalize(_ name: String) -> String {
         name.lowercased().filter { !$0.isWhitespace && $0 != "-" }
     }
 
-    /// CSS weights mapped onto Core Text's -1…1 weight scale.
-    private static func coreTextWeight(_ weight: Int) -> Double {
-        let table: [(Int, Double)] = [(100, -0.8), (200, -0.6), (300, -0.4), (400, 0), (500, 0.23), (600, 0.3), (700, 0.4), (800, 0.56), (900, 0.62)]
-        return table.min { abs($0.0 - weight) < abs($1.0 - weight) }?.1 ?? 0
+    private static func installedFamilies() -> [String] {
+        CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? []
     }
 }
 
@@ -45,16 +44,22 @@ public struct TextFontInfo: Equatable, Sendable {
     public init(_ font: CTFont) {
         family = CTFontCopyFamilyName(font) as String
         postScriptName = CTFontCopyPostScriptName(font) as String
-        let traits = CTFontCopyTraits(font) as NSDictionary
-        let coreTextWeight = (traits[kCTFontWeightTrait] as? NSNumber)?.doubleValue ?? 0
-        weight = Self.cssWeight(coreTextWeight)
-        let symbolic = (traits[kCTFontSymbolicTrait] as? NSNumber)?.uint32Value ?? 0
-        isItalic = CTFontSymbolicTraits(rawValue: symbolic).contains(.traitItalic)
+        weight = Self.cssWeight(of: font)
+        isItalic = CTFontGetSymbolicTraits(font).contains(.traitItalic)
     }
 
-    /// Core Text's -1…1 weight scale mapped onto CSS weights, rounded to hundreds.
-    static func cssWeight(_ value: Double) -> Int {
-        let table: [(Double, Int)] = [(-0.8, 100), (-0.6, 200), (-0.4, 300), (0, 400), (0.23, 500), (0.3, 600), (0.4, 700), (0.56, 800), (0.62, 900)]
-        return table.min { abs($0.0 - value) < abs($1.0 - value) }?.1 ?? 400
+    /// The weight the font file declares, rounded to hundreds. Core Text's own -1…1 weights are
+    /// ambiguous: -0.4 is Light in some fonts and ExtraLight in others.
+    private static func cssWeight(of font: CTFont) -> Int {
+        let weightAxis = 0x7767_6874 // 'wght'
+        let variation = CTFontCopyVariation(font) as? [Int: Double]
+        let declared = variation?[weightAxis] ?? os2Weight(of: font) ?? 400
+        return min(max(Int((declared / 100).rounded()) * 100, 100), 900)
+    }
+
+    private static func os2Weight(of font: CTFont) -> Double? {
+        guard let table = CTFontCopyTable(font, CTFontTableTag(kCTFontTableOS2), []) as Data?, table.count >= 6 else { return nil }
+        let weight = Int(table[table.startIndex + 4]) << 8 | Int(table[table.startIndex + 5])
+        return weight > 0 ? Double(weight) : nil
     }
 }
