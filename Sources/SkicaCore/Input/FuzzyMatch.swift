@@ -20,6 +20,8 @@ public enum FuzzyMatch {
             queryIndex += 1
         }
         guard queryIndex == needle.count else { return nil }
+        // Text that starts with the query comes before scattered matches: "so" is Sora, then Suez One.
+        if haystack.filter({ !$0.isWhitespace }).starts(with: needle) { score += 100 }
         return score - haystack.count / 10
     }
 

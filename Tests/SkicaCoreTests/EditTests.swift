@@ -246,6 +246,10 @@ struct Fixture {
         let other = try #require(FuzzyMatch.score("zf", in: "Zoom Out of Frame Selection"))
         #expect(FuzzyMatch.score("xyz", in: "Zoom to Fit") == nil)
         #expect(fit > other)
+
+        let prefix = try #require(FuzzyMatch.score("so", in: "Sora"))
+        let initials = try #require(FuzzyMatch.score("so", in: "Suez One"))
+        #expect(prefix > initials)
     }
 
     @Test func linesFollowTheDragDirection() {
