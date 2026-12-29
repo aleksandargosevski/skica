@@ -145,7 +145,7 @@ public enum LineCommandParser {
             guard let swatch = assets.swatch(named: String(text.dropFirst())) else {
                 throw InputError.invalid("No color named \"\(text.dropFirst())\" in the palette.")
             }
-            return swatch.color
+            return swatch.linkedColor
         }
         switch text.lowercased() {
         case "white": return .white

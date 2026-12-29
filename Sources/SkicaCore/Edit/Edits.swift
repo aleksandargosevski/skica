@@ -210,6 +210,7 @@ extension Transaction {
             pasted.append(top.id)
             position = position.map { $0 + 1 }
         }
+        refreshColorLinks(in: touched)
         return pasted
     }
 

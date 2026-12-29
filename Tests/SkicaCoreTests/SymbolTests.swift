@@ -229,7 +229,7 @@ import Testing
         editor.createSharedStyle(named: "Box")
         editor.select([fixture.oval])
         try editor.run(commandLine: "fill $brandprimary")
-        #expect(editor.document.layers[fixture.oval]?.style.fills.first?.color == Color(hex: "#5B5BD6"))
+        #expect(editor.document.layers[fixture.oval]?.style.fills.first?.color.hex == "#5B5BD6")
         try editor.run(commandLine: "style box")
         #expect(editor.document.layers[fixture.oval]?.sharedStyleID != nil)
         #expect(throws: InputError.self) { try editor.run(commandLine: "fill $nope") }

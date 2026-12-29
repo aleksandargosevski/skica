@@ -11,6 +11,8 @@ public enum SymbolTag {}
 public struct DocumentAssets: Codable, Equatable, Sendable {
     public var sharedStyles: [SharedStyle]
     public var swatches: [Swatch]
+    /// The color scheme the swatches with a role came from.
+    public var schemeName: String?
 
     public init(sharedStyles: [SharedStyle] = [], swatches: [Swatch] = []) {
         self.sharedStyles = sharedStyles
@@ -21,6 +23,7 @@ public struct DocumentAssets: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         sharedStyles = try container.decode(CodingKeys.sharedStyles, default: [])
         swatches = try container.decode(CodingKeys.swatches, default: [])
+        schemeName = try container.decodeIfPresent(String.self, forKey: .schemeName)
     }
 
     public func sharedStyle(_ id: SharedStyleID) -> SharedStyle? {
@@ -64,8 +67,11 @@ public struct Swatch: Codable, Equatable, Sendable, Identifiable {
     public var id: SwatchID
     public var name: String
     public var color: Color
+    /// Its place in the document's color scheme; nil for colors added by hand.
+    public var role: SchemeRole?
 
-    public init(id: SwatchID = .make(), name: String, color: Color) {
+    public init(id: SwatchID = .make(), name: String, color: Color, role: SchemeRole? = nil) {
+        self.role = role
         self.id = id
         self.name = name
         self.color = color

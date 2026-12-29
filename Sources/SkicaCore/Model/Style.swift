@@ -81,6 +81,18 @@ public struct Gradient: Codable, Equatable, Sendable {
             : Gradient(kind: .radial, from: center, to: UnitPoint(x: 1, y: 0.5), stops: [GradientStop(position: 0, color: color), GradientStop(position: 1, color: clear)])
     }
 
+    /// The color at a position, mixed from the stops around it.
+    public func color(at position: Double) -> Color {
+        let sorted = stops.sorted { $0.position < $1.position }
+        guard let after = sorted.first(where: { $0.position >= position }) else { return sorted.last?.color ?? .black }
+        guard let before = sorted.last(where: { $0.position < position }) else { return after.color }
+        let share = (position - before.position) / (after.position - before.position)
+        func mix(_ channel: KeyPath<Color, UInt8>) -> UInt8 {
+            UInt8((Double(before.color[keyPath: channel]) * (1 - share) + Double(after.color[keyPath: channel]) * share).rounded())
+        }
+        return Color(red: mix(\.red), green: mix(\.green), blue: mix(\.blue), alpha: mix(\.alpha))
+    }
+
     /// Direction of a linear gradient in degrees: 0 points right, 90 down.
     public var angle: Double {
         get { atan2(to.y - from.y, to.x - from.x) * 180 / .pi }
@@ -206,12 +218,15 @@ public enum BlendMode: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// An sRGB color with 8 bits per channel, stored in JSON as `#RRGGBB` or `#RRGGBBAA`.
+/// An sRGB color with 8 bits per channel, stored in JSON as `#RRGGBB` or `#RRGGBBAA`, followed
+/// by `@` and the swatch's ID when it is linked to a palette color.
 public struct Color: Codable, Equatable, Hashable, Sendable, CustomStringConvertible {
     public var red: UInt8
     public var green: UInt8
     public var blue: UInt8
     public var alpha: UInt8
+    /// The palette color this one follows.
+    public var swatchID: SwatchID?
 
     public init(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8 = 255) {
         self.red = red
@@ -251,15 +266,17 @@ public struct Color: Codable, Equatable, Hashable, Sendable, CustomStringConvert
 
     public init(from decoder: Decoder) throws {
         let text = try decoder.singleValueContainer().decode(String.self)
-        guard let color = Color(hex: text) else {
+        let parts = text.split(separator: "@", maxSplits: 1).map(String.init)
+        guard var color = parts.first.flatMap(Color.init(hex:)) else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid color \"\(text)\""))
         }
+        if parts.count == 2 { color.swatchID = SwatchID(parts[1]) }
         self = color
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(hex)
+        try container.encode(swatchID.map { "\(hex)@\($0)" } ?? hex)
     }
 }
 

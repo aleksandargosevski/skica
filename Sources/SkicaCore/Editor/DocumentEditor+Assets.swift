@@ -120,6 +120,21 @@ extension DocumentEditor {
         perform("Delete Color") { $0.deleteSwatch(id) }
     }
 
+    // MARK: Color schemes
+
+    public func applyScheme(_ scheme: ColorScheme) {
+        perform("Color Scheme") { $0.applyScheme(scheme) }
+    }
+
+    public func removeScheme() {
+        perform("Remove Color Scheme") { $0.removeScheme() }
+    }
+
+    @discardableResult
+    public func linkMatchingColors() -> Bool {
+        perform("Link Matching Colors") { $0.linkMatchingColors() }
+    }
+
     /// Paints the selection with a color: text gets it as text color, shapes as their first fill.
     public func applyColor(_ color: Color) {
         updateSelection("Apply Color") { layer in

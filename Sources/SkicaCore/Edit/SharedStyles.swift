@@ -98,19 +98,28 @@ extension Transaction {
     /// Adds a color to the palette (once) and returns its swatch.
     @discardableResult
     public mutating func addSwatch(_ color: Color, name: String? = nil) -> SwatchID {
+        var color = color
+        color.swatchID = nil
         if let existing = document.assets.swatches.first(where: { $0.color == color }) { return existing.id }
         let swatch = Swatch(name: name ?? color.hex, color: color)
         updateAssets { $0.swatches.append(swatch) }
         return swatch.id
     }
 
+    /// Changes a swatch and every color linked to it.
     public mutating func updateSwatch(_ id: SwatchID, _ body: (inout Swatch) -> Void) {
-        updateAssets { assets in
-            if let index = assets.swatches.firstIndex(where: { $0.id == id }) { body(&assets.swatches[index]) }
-        }
+        guard let index = document.assets.swatches.firstIndex(where: { $0.id == id }) else { return }
+        let old = document.assets.swatches[index]
+        var new = old
+        body(&new)
+        new.color.swatchID = nil
+        updateAssets { $0.swatches[index] = new }
+        recolor([(old, new)])
     }
 
+    /// Removes a swatch; colors linked to it stay as they are.
     public mutating func deleteSwatch(_ id: SwatchID) {
+        unlinkColors(from: id)
         updateAssets { $0.swatches.removeAll { $0.id == id } }
     }
 }

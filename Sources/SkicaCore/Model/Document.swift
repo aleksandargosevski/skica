@@ -6,7 +6,8 @@ import Foundation
 /// Containers (artboards, groups) list their children bottom to top; child frames are
 /// relative to the parent's origin.
 public struct Document: Codable, Equatable, Sendable {
-    public static let currentVersion = 1
+    /// 2: colors can be linked to palette swatches.
+    public static let currentVersion = 2
 
     public var version: Int
     public var pages: [Page]
@@ -22,7 +23,8 @@ public struct Document: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        version = try container.decode(Int.self, forKey: .version)
+        // Older versions are read as they are and saved in the current format.
+        version = max(try container.decode(Int.self, forKey: .version), Self.currentVersion)
         pages = try container.decode([Page].self, forKey: .pages)
         layers = try container.decode([LayerID: Layer].self, forKey: .layers)
         assets = try container.decode(CodingKeys.assets, default: DocumentAssets())

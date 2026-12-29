@@ -26,6 +26,11 @@ extension TextContent {
     }
 }
 
+private extension NSAttributedString.Key {
+    /// The ID of the palette swatch the text color is linked to.
+    static let skicaSwatch = NSAttributedString.Key("SkicaSwatch")
+}
+
 extension TextStyle {
     func appKitAttributes(alignment: TextContent.Alignment) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()
@@ -41,6 +46,7 @@ extension TextStyle {
             .paragraphStyle: paragraph,
         ]
         if underline { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if let swatchID = color.swatchID { attributes[.skicaSwatch] = swatchID.rawValue }
         return attributes
     }
 
@@ -52,6 +58,7 @@ extension TextStyle {
         }
         if let color = (attributes[.foregroundColor] as? NSColor).flatMap({ SkicaCore.Color(cgColor: $0.cgColor) }) {
             self.color = color
+            self.color.swatchID = (attributes[.skicaSwatch] as? String).map { SwatchID($0) }
         }
         letterSpacing = (attributes[.kern] as? NSNumber)?.doubleValue ?? 0
         if let paragraph = attributes[.paragraphStyle] as? NSParagraphStyle {

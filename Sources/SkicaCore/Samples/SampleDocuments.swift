@@ -13,7 +13,7 @@ public enum SampleDocuments {
         builder.add(.oval("Avatar", Rect(x: 48, y: 176, width: 64, height: 64), fill: "#FF8A65"), in: phone)
         builder.add(.rectangle("Title", Rect(x: 128, y: 188, width: 180, height: 14), radius: 7, fill: "#C7C7D1"), in: phone)
         builder.add(.rectangle("Subtitle", Rect(x: 128, y: 214, width: 120, height: 10), radius: 5, fill: "#DCDCE4"), in: phone)
-        let button = builder.add(.rectangle("Background", Rect(x: 24, y: 764, width: 345, height: 52), radius: 12, fill: "#111114"), in: phone)
+        let button = builder.add(.rectangle("Background", Rect(x: 24, y: 764, width: 345, height: 52), radius: 12, fill: "#1C1C28"), in: phone)
         builder.add(.text("Greeting", "Good morning", at: (24, 64), size: 28, weight: "HelveticaNeue-Bold", color: "#FFFFFF"), in: phone)
         let buttonLabel = builder.add(.text("Label", "Get started", at: (24, 779), width: 345, size: 17, weight: "HelveticaNeue-Medium", color: "#FFFFFF", alignment: .center), in: phone)
 
@@ -21,7 +21,7 @@ public enum SampleDocuments {
         builder.add(.rectangle("Navigation", Rect(x: 0, y: 0, width: 1440, height: 72), fill: "#FFFFFF", border: "#E6E6EC"), in: desktop)
         builder.add(.oval("Logo", Rect(x: 40, y: 20, width: 32, height: 32), fill: "#5B5BD6"), in: desktop)
         let menu = ["Product", "Pricing", "Docs", "Sign in"].enumerated().map { index, title in
-            builder.add(.text(title, title, at: (1060 + Double(index) * 90, 26), size: 15, weight: "HelveticaNeue-Medium", color: "#111114"), in: desktop)
+            builder.add(.text(title, title, at: (1060 + Double(index) * 90, 26), size: 15, weight: "HelveticaNeue-Medium", color: "#1C1C28"), in: desktop)
         }
         var hero = Layer.rectangle("Hero", Rect(x: 40, y: 112, width: 1360, height: 420), radius: 24, fill: "#EEF0FF")
         hero.style.fills = [Fill(Color(hex: "#5B5BD6")!, gradient: Gradient(
@@ -59,13 +59,12 @@ public enum SampleDocuments {
         }
         transaction.update(button) { $0.constraints = Constraints(horizontal: .both, vertical: .both) }
         transaction.update(buttonLabel) { $0.constraints = Constraints(horizontal: .both, vertical: .center) }
-        // The button becomes a symbol, the palette gets the brand colors, the card a shared style.
+        // The button becomes a symbol, the colors follow a color scheme, the card gets a shared style.
         if let symbol = transaction.createSymbol(from: [button, buttonLabel], name: "Button/Primary"), let instance = symbol.instance {
             transaction.update(instance) { $0.name = "Get Started Button" }
         }
-        transaction.addSwatch(Color(hex: "#5B5BD6")!, name: "Brand")
-        transaction.addSwatch(Color(hex: "#E54666")!, name: "Accent")
-        transaction.addSwatch(Color(hex: "#111114")!, name: "Ink")
+        transaction.applyScheme(ColorScheme.builtIn[0])
+        transaction.linkMatchingColors()
         transaction.createSharedStyle(from: cardID, name: "Card/Elevated")
         return transaction.document
     }

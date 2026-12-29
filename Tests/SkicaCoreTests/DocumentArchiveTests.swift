@@ -37,7 +37,7 @@ import Testing
     @Test func writesReadableJSON() throws {
         let json = try DocumentArchive.jsonEncoder.encode(SampleDocuments.showcase())
         let text = try #require(String(data: json, encoding: .utf8))
-        #expect(text.contains("\"version\" : 1"))
+        #expect(text.contains("\"version\" : 2"))
         #expect(text.contains("\"#5B5BD6\""))
     }
 
