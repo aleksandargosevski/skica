@@ -204,6 +204,16 @@ private extension CGPath {
     }
 }
 
+extension Layer {
+    /// Whether boolean operations can use this layer.
+    public var canBeCombined: Bool {
+        switch kind {
+        case .rectangle, .oval, .polygon, .star, .path, .text: true
+        case .line, .artboard, .symbolMaster, .symbolInstance, .group, .image: false
+        }
+    }
+}
+
 extension Border.Cap {
     public var cgLineCap: CGLineCap {
         switch self {

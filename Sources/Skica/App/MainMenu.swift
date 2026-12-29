@@ -16,7 +16,7 @@ enum MainMenu {
         menu.addItem(submenu(commandMenu("Symbols", [
             .createSymbol, .insertSymbol, .swapSymbol, .goToMaster, .detachSymbol, .resetOverrides,
             .createSharedStyle, .applySharedStyle, .updateSharedStyle, .resetToSharedStyle, .detachSharedStyle,
-            .applyColor, .addColorToPalette,
+            .applyColor, .addColorToPalette, .colorSchemes,
         ], keymap: keymap)))
         menu.addItem(submenu(commandMenu("Arrange", [.group, .ungroup, .addStack, .removeStack, .bringForward, .sendBackward, .bringToFront, .sendToBack,
              .alignLeft, .alignHorizontalCenter, .alignRight, .alignTop, .alignVerticalCenter, .alignBottom,

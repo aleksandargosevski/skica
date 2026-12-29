@@ -166,12 +166,33 @@ struct DocumentAssetsView: View {
         let assets = editor.document.assets
         VStack(alignment: .leading, spacing: 0) {
             InspectorSection(title: "Colors", onAdd: { editor.addSwatch(nextColor(assets), name: "Color \(assets.swatches.count + 1)") }) {
+                HStack(spacing: 8) {
+                    if let name = assets.schemeName { Text(name).font(.system(size: 11)).lineLimit(1) }
+                    Spacer(minLength: 0)
+                    ColorSchemesButton()
+                }
+                if assets.schemeName != nil {
+                    SchemeStrip(colors: assets.swatches.filter { $0.role != nil }.map(\.color)).frame(height: 22)
+                }
                 if assets.swatches.isEmpty {
                     Text("Add colors with + or with Add Color to Palette on a selected layer. Use them with C or as $name in the command line.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(assets.swatches) { swatch in
                     SwatchRow(editor: editor, swatch: swatch)
+                }
+                if !assets.swatches.isEmpty {
+                    HStack {
+                        Button("Link Matching Colors") { if !editor.linkMatchingColors() { NSSound.beep() } }
+                            .help("Make every color that equals a palette color follow it")
+                        Spacer()
+                        if assets.schemeName != nil {
+                            Button("Remove Scheme") { editor.removeScheme() }
+                                .help("Remove the scheme's colors; layers keep how they look")
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 11))
                 }
             }
             InspectorSection(title: "Shared Styles") {

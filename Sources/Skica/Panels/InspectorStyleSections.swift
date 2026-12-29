@@ -20,8 +20,11 @@ struct PaintListSection<Item: PaintItem, Extra: View>: View {
     let layers: [Layer]
     let items: WritableKeyPath<Style, [Item]>
     let makeItem: () -> Item
-    /// An optional button in each row (the fill type menu).
+    var fillEditing: (Int, Item) -> FillEditing? = { _, _ in nil }
+    /// An optional button in each row.
     var accessory: (Int, Item) -> AnyView? = { _, _ in nil }
+    /// Fields shown on the color's line instead of its hex code.
+    var fields: (Int, Item) -> AnyView? = { _, _ in nil }
     @ViewBuilder let extra: (Int, Item) -> Extra
 
     var body: some View {
@@ -33,6 +36,8 @@ struct PaintListSection<Item: PaintItem, Extra: View>: View {
                     isEnabled: item.isEnabled,
                     swatch: swatch(for: item),
                     caption: (item as? Fill)?.gradient.map { $0.kind == .linear ? "Linear" : "Radial" },
+                    fields: fields(index, item),
+                    fillEditing: fillEditing(index, item),
                     accessory: accessory(index, item),
                     onColor: { color, live in update(index, "Change \(title)", key: live ? "\(title)-\(index)" : nil) { $0.color = color } },
                     onToggle: { update(index, item.isEnabled ? "Hide \(title)" : "Show \(title)") { $0.isEnabled.toggle() } },
@@ -58,16 +63,14 @@ struct PaintListSection<Item: PaintItem, Extra: View>: View {
 
     private func swatch(for item: Item) -> AnyShapeStyle? {
         guard let fill = item as? Fill, let gradient = fill.gradient else { return nil }
-        let stops = gradient.stops.sorted { $0.position < $1.position }.map {
-            SwiftUI.Gradient.Stop(color: SwiftUI.Color(cgColor: $0.color.cgColor), location: $0.position)
-        }
+        let stops = gradient.swiftUIStops
         return gradient.kind == .linear
             ? AnyShapeStyle(LinearGradient(stops: stops, startPoint: gradient.from.swiftUI, endPoint: gradient.to.swiftUI))
             : AnyShapeStyle(RadialGradient(stops: stops, center: gradient.from.swiftUI, startRadius: 0, endRadius: 13))
     }
 }
 
-/// Fill rows add a type button (solid, linear, radial) and, for gradients, the angle and color stops.
+/// Solid colors and gradients; the color picker switches between them and edits gradient stops.
 struct FillsSection: View {
     let editor: DocumentEditor
     let layers: [Layer]
@@ -75,162 +78,107 @@ struct FillsSection: View {
     var body: some View {
         PaintListSection(
             title: "Fill", editor: editor, layers: layers, items: \.fills, makeItem: { Fill(Tool.defaultFill) },
-            accessory: { index, fill in AnyView(FillTypeButton(fill: fill) { body in update(index, "Change Fill Type", nil, body) }) }
-        ) { index, fill in
-            if let gradient = fill.gradient {
-                GradientEditor(gradient: gradient) { actionName, key, body in
-                    update(index, actionName, key) { fill in
-                        if var gradient = fill.gradient {
-                            body(&gradient)
-                            fill.gradient = gradient
-                        }
+            fillEditing: { index, fill in
+                FillEditing(fill: fill) { actionName, key, body in
+                    editor.updateSelection(actionName, coalescingKey: key.map { "fill-\(index)-\($0)" }) { layer in
+                        if layer.style.fills.indices.contains(index) { body(&layer.style.fills[index]) }
                     }
                 }
             }
-        }
-    }
-
-    private func update(_ index: Int, _ actionName: String, _ key: String?, _ body: (inout Fill) -> Void) {
-        editor.updateSelection(actionName, coalescingKey: key) { layer in
-            if layer.style.fills.indices.contains(index) { body(&layer.style.fills[index]) }
-        }
+        ) { _, _ in EmptyView() }
     }
 }
 
-/// Switches a fill between a solid color and linear or radial gradients.
-private struct FillTypeButton: View {
-    let fill: Fill
-    let update: ((inout Fill) -> Void) -> Void
-
-    private static let options = ["Solid", "Linear Gradient", "Radial Gradient"]
-
-    private var current: String {
-        switch fill.gradient?.kind {
-        case nil: "Solid"
-        case .linear: "Linear Gradient"
-        case .radial: "Radial Gradient"
-        }
-    }
-
-    var body: some View {
-        IconButton(symbol: fill.gradient == nil ? "square.fill" : "square.bottomhalf.filled", help: "Fill type: \(current)") {
-            OptionsMenu.show(Self.options, selected: current) { choice in
-                update { fill in
-                    switch choice {
-                    case "Linear Gradient": fill.switchToGradient(.linear)
-                    case "Radial Gradient": fill.switchToGradient(.radial)
-                    default:
-                        if let first = fill.gradient?.stops.first { fill.color = first.color }
-                        fill.gradient = nil
-                    }
-                }
-            }
-        }
-    }
-}
-
-private extension Fill {
-    /// Keeps existing stops when changing between gradient kinds; starts from the solid color otherwise.
-    mutating func switchToGradient(_ kind: SkicaCore.Gradient.Kind) {
-        let fresh = SkicaCore.Gradient.fading(color, kind: kind)
-        guard var current = gradient else {
-            gradient = fresh
-            return
-        }
-        current.kind = kind
-        current.from = fresh.from
-        current.to = fresh.to
-        gradient = current
-    }
-}
-
-/// The angle (linear gradients) and the color stops of a gradient fill.
-private struct GradientEditor: View {
-    let gradient: SkicaCore.Gradient
-    let update: (String, String?, (inout SkicaCore.Gradient) -> Void) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if gradient.kind == .linear {
-                NumberField(.symbol("arrow.up.right"), help: "Angle", value: gradient.angle.rounded(), suffix: "°") { angle in
-                    update("Change Gradient Angle", "gradient-angle") { $0.angle = angle }
-                }
-                .frame(width: 100)
-            }
-            ForEach(Array(gradient.stops.enumerated()), id: \.offset) { index, stop in
-                HStack(spacing: 6) {
-                    ColorSwatch(color: stop.color) { color in
-                        update("Change Gradient", "stop-\(index)") { $0.stops[safe: index]?.color = color }
-                    }
-                    HexField(color: stop.color) { color in
-                        update("Change Gradient", nil) { $0.stops[safe: index]?.color = color }
-                    }
-                    NumberField(nil, help: "Stop position", value: (stop.position * 100).rounded(), minimum: 0, maximum: 100, suffix: "%") { position in
-                        update("Move Gradient Stop", "stop-position-\(index)") { $0.stops[safe: index]?.position = position / 100 }
-                    }
-                    .frame(width: 58)
-                    IconButton(symbol: "minus", help: "Remove stop") {
-                        update("Remove Gradient Stop", nil) { gradient in
-                            if gradient.stops.count > 2, gradient.stops.indices.contains(index) { gradient.stops.remove(at: index) }
-                        }
-                    }
-                    .disabled(gradient.stops.count <= 2)
-                }
-            }
-            Button {
-                update("Add Gradient Stop", nil) { gradient in
-                    let stops = gradient.stops.sorted { $0.position < $1.position }
-                    guard let last = stops.last else { return }
-                    let previous = stops.dropLast().last ?? last
-                    gradient.stops.append(GradientStop(position: (previous.position + last.position) / 2, color: last.color))
-                }
-            } label: {
-                Label("Add stop", systemImage: "plus").font(.system(size: 11))
-            }
-            .buttonStyle(.borderless)
-        }
-    }
-}
-
+/// Color, position and width on one line; dashes, line ends and corners behind the ⋯ button.
 struct BordersSection: View {
     let editor: DocumentEditor
     let layers: [Layer]
 
+    @State private var expanded: Set<Int> = []
+
     var body: some View {
         let isLine = layers.allSatisfy { ShapePath.isOpen($0.kind) }
-        PaintListSection(title: "Border", editor: editor, layers: layers, items: \.borders, makeItem: { Border(Tool.defaultBorder) }) { index, border in
-            let update = { (actionName: String, key: String?, body: (inout Border) -> Void) in
-                editor.updateSelection(actionName, coalescingKey: key) { layer in
-                    if layer.style.borders.indices.contains(index) { body(&layer.style.borders[index]) }
-                }
+        PaintListSection(
+            title: "Border", editor: editor, layers: layers, items: \.borders, makeItem: { Border(Tool.defaultBorder) },
+            accessory: { index, _ in
+                AnyView(IconButton(symbol: "ellipsis", help: "Dashes, line ends and corners") { expanded.formSymmetricDifference([index]) }
+                    .background(expanded.contains(index) ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 5)))
+            },
+            fields: { index, border in AnyView(fields(index, border, isLine: isLine)) }
+        ) { index, border in
+            if expanded.contains(index) { details(index, border) }
+        }
+    }
+
+    private func fields(_ index: Int, _ border: Border, isLine: Bool) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            LabeledField(label: "Hex") {
+                HexField(color: border.color, showsOpacity: false) { color in update(index, "Change Border") { $0.color = color } }
             }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    NumberField(.symbol("lineweight"), help: "Border width", value: border.width, minimum: 0) { width in
-                        update("Change Border Width", "border-width-\(index)") { $0.width = width }
-                    }
-                    if !isLine {
-                        MenuField(prefix: nil, title: border.position.rawValue.capitalized, options: Border.Position.allCases.map { $0.rawValue.capitalized }) { choice in
-                            update("Change Border Position", nil) { $0.position = Border.Position(rawValue: choice.lowercased()) ?? .center }
+            if !isLine {
+                LabeledField(label: border.position.rawValue.capitalized) {
+                    Button {
+                        OptionsMenu.show(Border.Position.allCases.map { $0.rawValue.capitalized }, selected: border.position.rawValue.capitalized) { choice in
+                            update(index, "Change Border Position") { $0.position = Border.Position(rawValue: choice.lowercased()) ?? .center }
                         }
+                    } label: {
+                        FieldBox(prefix: nil, isFocused: false) {
+                            BorderPositionIcon(position: border.position).frame(maxWidth: .infinity)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .help("Border position: \(border.position.rawValue.capitalized)")
                 }
-                HStack(spacing: 6) {
-                    DashField(dashes: border.dashes) { dashes in update("Change Dashes", nil) { $0.dashes = dashes } }
-                    IconMenuButton(symbol: "line.diagonal", help: "Line ends", selected: border.cap.rawValue.capitalized,
-                                   options: Border.Cap.allCases.map { $0.rawValue.capitalized }) { choice in
-                        update("Change Line Ends", nil) { $0.cap = Border.Cap(rawValue: choice.lowercased()) ?? .butt }
-                    }
-                    IconMenuButton(symbol: "skew", help: "Corners", selected: border.join.rawValue.capitalized,
-                                   options: Border.Join.allCases.map { $0.rawValue.capitalized }) { choice in
-                        update("Change Corners", nil) { $0.join = Border.Join(rawValue: choice.lowercased()) ?? .miter }
-                    }
-                }
+                .frame(width: 42)
             }
+            NumberField(nil, help: "Border width", value: border.width, minimum: 0, label: "Width") { width in
+                update(index, "Change Border Width", "border-width-\(index)") { $0.width = width }
+            }
+            .frame(width: 42)
+        }
+    }
+
+    private func details(_ index: Int, _ border: Border) -> some View {
+        HStack(spacing: 6) {
+            DashField(dashes: border.dashes) { dashes in update(index, "Change Dashes") { $0.dashes = dashes } }
+            IconMenuButton(symbol: "line.diagonal", help: "Line ends", selected: border.cap.rawValue.capitalized,
+                           options: Border.Cap.allCases.map { $0.rawValue.capitalized }) { choice in
+                update(index, "Change Line Ends") { $0.cap = Border.Cap(rawValue: choice.lowercased()) ?? .butt }
+            }
+            IconMenuButton(symbol: "skew", help: "Corners", selected: border.join.rawValue.capitalized,
+                           options: Border.Join.allCases.map { $0.rawValue.capitalized }) { choice in
+                update(index, "Change Corners") { $0.join = Border.Join(rawValue: choice.lowercased()) ?? .miter }
+            }
+        }
+    }
+
+    private func update(_ index: Int, _ actionName: String, _ key: String? = nil, _ body: (inout Border) -> Void) {
+        editor.updateSelection(actionName, coalescingKey: key) { layer in
+            if layer.style.borders.indices.contains(index) { body(&layer.style.borders[index]) }
         }
     }
 }
 
+/// A shape's edge (thin) and where the border (thick) lies on it.
+private struct BorderPositionIcon: View {
+    let position: Border.Position
+
+    var body: some View {
+        let inset: CGFloat = switch position {
+        case .center: 3
+        case .inside: 4.5
+        case .outside: 1.5
+        }
+        ZStack {
+            Rectangle().inset(by: inset).stroke(.tint.opacity(0.55), lineWidth: 3)
+            Rectangle().inset(by: 3).stroke(.primary, lineWidth: 1)
+        }
+        .frame(width: 16, height: 16)
+    }
+}
+
+/// Color, offsets, blur and spread on one line; the hex code and opacity are in the color picker.
 struct ShadowsSection: View {
     let title: String
     let editor: DocumentEditor
@@ -238,21 +186,23 @@ struct ShadowsSection: View {
     let items: WritableKeyPath<Style, [Shadow]>
 
     var body: some View {
-        PaintListSection(title: title, editor: editor, layers: layers, items: items, makeItem: { Shadow() }) { index, shadow in
-            let update = { (actionName: String, key: String, body: (inout Shadow) -> Void) in
-                editor.updateSelection(actionName, coalescingKey: "\(title)-\(key)-\(index)") { layer in
-                    if layer.style[keyPath: items].indices.contains(index) { body(&layer.style[keyPath: items][index]) }
-                }
+        PaintListSection(
+            title: title, editor: editor, layers: layers, items: items, makeItem: { Shadow() },
+            fields: { index, shadow in
+                AnyView(HStack(alignment: .top, spacing: 4) {
+                    field("X", "Horizontal offset", index, shadow, \.x)
+                    field("Y", "Vertical offset", index, shadow, \.y)
+                    field("Blur", "Blur", index, shadow, \.blur, minimum: 0)
+                    field("Spread", "Spread", index, shadow, \.spread)
+                })
             }
-            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
-                GridRow {
-                    NumberField(.text("X"), help: "Horizontal offset", value: shadow.x) { value in update("Change \(title)", "x") { $0.x = value } }
-                    NumberField(.text("Y"), help: "Vertical offset", value: shadow.y) { value in update("Change \(title)", "y") { $0.y = value } }
-                }
-                GridRow {
-                    NumberField(.symbol("drop"), help: "Blur", value: shadow.blur, minimum: 0) { value in update("Change \(title)", "blur") { $0.blur = value } }
-                    NumberField(.symbol("arrow.up.left.and.arrow.down.right"), help: "Spread", value: shadow.spread) { value in update("Change \(title)", "spread") { $0.spread = value } }
-                }
+        ) { _, _ in EmptyView() }
+    }
+
+    private func field(_ label: String, _ help: String, _ index: Int, _ shadow: Shadow, _ value: WritableKeyPath<Shadow, Double>, minimum: Double? = nil) -> some View {
+        NumberField(nil, help: help, value: shadow[keyPath: value], minimum: minimum, label: label) { newValue in
+            editor.updateSelection("Change \(title)", coalescingKey: "\(title)-\(label)-\(index)") { layer in
+                if layer.style[keyPath: items].indices.contains(index) { layer.style[keyPath: items][index][keyPath: value] = newValue }
             }
         }
     }

@@ -7,6 +7,8 @@ import SkicaCore
 /// `SKICA_DEBUG_SIZE=1440x900` fixes the window size and panel widths.
 /// `undo`, `redo`, `nudge` (⇧→), `addSwatch`, `cropDemo` (an image added, cropped and in crop mode), `pasteSVG` (an icon pasted as SVG text), `select:Layer Name|Other Layer` and `run:w 200; h 40`
 /// (a command line), and `type:text` (fills the open prompt) are also understood.
+/// `click:x|y` clicks and `scrub:x|y|dx` drags sideways at a point of the window (from its top left);
+/// with a popover open they go to it, and it is saved as `out.popover.png`.
 @MainActor
 enum DebugSnapshot {
     static func captureSampleDocument(to url: URL, commands: [String], openSample: @escaping () -> DocumentWindowController?) {
@@ -25,7 +27,12 @@ enum DebugSnapshot {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 for name in commands {
                     switch name {
-                    case "undo": controller?.window?.undoManager?.undo(); continue
+                    case "undo":
+                        // Edits group per pass of the event loop; end the current one first.
+                        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                        FileHandle.standardError.write(Data("undo: \(controller?.window?.undoManager?.undoActionName ?? "none")\n".utf8))
+                        controller?.window?.undoManager?.undo()
+                        continue
                     case "redo": controller?.window?.undoManager?.redo(); continue
                     case "nudge": controller?.handleArrow(dx: 1, dy: 0, modifiers: .shift); continue
                     case "addSwatch": controller?.editor.addSwatch(SkicaCore.Color(hex: "#30A46C")!, name: "Green"); continue
@@ -46,6 +53,13 @@ enum DebugSnapshot {
                     if name.hasPrefix("type:"), let controller {
                         // An open prompt (command line, size…) showing this text, as if typed.
                         controller.state.prompt?.text = String(name.dropFirst("type:".count))
+                        continue
+                    }
+                    if name.hasPrefix("click:") || name.hasPrefix("scrub:"), let window = controller?.window {
+                        let numbers = name.split(separator: ":")[1].split(separator: "|").compactMap { Double($0) }
+                        // Lets SwiftUI show what the previous commands changed.
+                        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+                        mouse(in: popover ?? window, x: numbers[0], y: numbers[1], dragging: numbers.count > 2 ? numbers[2] : nil)
                         continue
                     }
                     if name.hasPrefix("run:"), let controller {
@@ -80,6 +94,39 @@ enum DebugSnapshot {
         }
     }
 
+    private static var popover: NSWindow? {
+        NSApp.windows.first { $0.isVisible && $0.className.contains("Popover") }
+    }
+
+    private static func mouse(in window: NSWindow, x: Double, y: Double, dragging distance: Double?) {
+        guard let content = window.contentView else { return }
+        let point = NSPoint(x: x, y: content.bounds.height - y)
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+        }
+        guard let down = event(.leftMouseDown), let up = event(.leftMouseUp) else { return }
+        guard let distance else {
+            // Queued first, because some controls wait for the release inside mouseDown.
+            if let move = event(.leftMouseDragged) { NSApp.postEvent(move, atStart: false) }
+            NSApp.postEvent(up, atStart: false)
+            window.sendEvent(down)
+            while let next = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.4), inMode: .default, dequeue: true) {
+                NSApp.sendEvent(next)
+            }
+            return
+        }
+        // Only Core Graphics events can carry a movement.
+        let target = content.hitTest(content.superview?.convert(point, from: nil) ?? point)
+        target?.mouseDown(with: down)
+        for _ in 0..<Int(abs(distance)) {
+            guard let move = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: .zero, mouseButton: .left) else { break }
+            move.setIntegerValueField(.mouseEventDeltaX, value: distance < 0 ? -1 : 1)
+            if let dragged = NSEvent(cgEvent: move) { target?.mouseDragged(with: dragged) }
+        }
+        target?.mouseUp(with: up)
+    }
+
     private static func capture(_ window: NSWindow?, to url: URL) throws {
         guard let view = window?.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             throw CocoaError(.fileWriteUnknown)
@@ -87,6 +134,11 @@ enum DebugSnapshot {
         view.cacheDisplay(in: view.bounds, to: rep)
         guard let png = rep.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
         try png.write(to: url)
+        if let popover = popover?.contentView,
+           let rep = popover.bitmapImageRepForCachingDisplay(in: popover.bounds) {
+            popover.cacheDisplay(in: popover.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: url.deletingPathExtension().appendingPathExtension("popover.png"))
+        }
         try captureLayers(of: window, to: url.deletingPathExtension().appendingPathExtension("layers.png"))
     }
 

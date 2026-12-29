@@ -35,7 +35,7 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     // Symbols and styles
     case createSymbol, insertSymbol, swapSymbol, goToMaster, detachSymbol, resetOverrides
     case createSharedStyle, applySharedStyle, updateSharedStyle, resetToSharedStyle, detachSharedStyle
-    case applyColor, addColorToPalette
+    case applyColor, addColorToPalette, colorSchemes
     // Pages
     case newPage, deletePage, renamePage, nextPage, previousPage, goToPage, moveToPage
     // View
@@ -112,6 +112,7 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
         case .detachSharedStyle: "Detach from Shared Style"
         case .applyColor: "Apply Color from Palette…"
         case .addColorToPalette: "Add Color to Palette"
+        case .colorSchemes: "Color Schemes…"
         case .newPage: "New Page"
         case .deletePage: "Delete Page"
         case .renamePage: "Rename Page"
@@ -153,7 +154,7 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
         case .exportSelection, .exportMarked, .exportPagePDF, .copyAsPNG, .copyAsSVG: .export
         case .createSymbol, .insertSymbol, .swapSymbol, .goToMaster, .detachSymbol, .resetOverrides,
              .createSharedStyle, .applySharedStyle, .updateSharedStyle, .resetToSharedStyle, .detachSharedStyle,
-             .applyColor, .addColorToPalette: .symbols
+             .applyColor, .addColorToPalette, .colorSchemes: .symbols
         case .newPage, .deletePage, .renamePage, .nextPage, .previousPage, .goToPage, .moveToPage: .pages
         case .zoomIn, .zoomOut, .zoomActualSize, .zoomToFit, .zoomToSelection, .toggleLayers, .toggleInspector, .toggleZen, .toggleIsolation: .view
         case .focusLayers, .focusInspector, .commandPalette, .selectionActions, .showShortcuts, .commandLine, .repeatCommand: .app
@@ -176,7 +177,7 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     public var needsSelection: Bool {
         switch category {
         case .edit, .arrange, .text, .vector: self != .selectAll
-        case .symbols: self != .insertSymbol
+        case .symbols: self != .insertSymbol && self != .colorSchemes
         case .export: self == .exportSelection || self == .copyAsPNG || self == .copyAsSVG
         default: self == .zoomToSelection || self == .moveToPage
         }

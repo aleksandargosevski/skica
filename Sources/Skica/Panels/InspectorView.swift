@@ -21,6 +21,9 @@ struct InspectorView: View {
                     DocumentAssetsView(editor: editor)
                 } else {
                     header(layers)
+                    if layers.count >= 2 {
+                        CombineSection(layers: layers, perform: perform)
+                    }
                     if !(layers.count == 1 && layers[0].parent == nil) {
                         AlignSection(editor: editor, layers: layers, perform: perform)
                     }
@@ -68,6 +71,8 @@ struct InspectorView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .environment(editor)
+        .environment(\.performCommand, perform)
     }
 
     private var emptyState: some View {
@@ -314,9 +319,12 @@ struct PaintRow<Extra: View>: View {
     var swatch: AnyShapeStyle?
     /// Shown instead of the hex code when the color is not a single one (gradients).
     var caption: String?
-    /// An extra button before show/hide, e.g. the fill type menu.
+    /// Takes the place of the hex code: the item's own fields, on the same line.
+    var fields: AnyView?
+    var fillEditing: FillEditing?
+    /// An extra button before show/hide.
     var accessory: AnyView?
-    /// The flag is true for continuous changes from the color panel, so they merge into one undo step.
+    /// The flag is true for continuous changes from the color picker, so they merge into one undo step.
     let onColor: (SkicaCore.Color, Bool) -> Void
     let onToggle: () -> Void
     let onRemove: () -> Void
@@ -324,10 +332,12 @@ struct PaintRow<Extra: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                HStack(spacing: 6) {
-                    ColorSwatch(color: color, style: swatch) { onColor($0, true) }
-                    if let caption {
+            HStack(alignment: .top, spacing: 4) {
+                HStack(alignment: .top, spacing: 6) {
+                    ColorSwatch(color: color, style: swatch, fillEditing: fillEditing) { onColor($0, true) }
+                    if let fields {
+                        fields
+                    } else if let caption {
                         FieldBox(prefix: nil, isFocused: false) {
                             Text(caption).font(.system(size: 11)).foregroundStyle(.secondary)
                             Spacer(minLength: 0)
@@ -337,9 +347,12 @@ struct PaintRow<Extra: View>: View {
                     }
                 }
                 .opacity(isEnabled ? 1 : 0.45)
-                if let accessory { accessory }
-                IconButton(symbol: isEnabled ? "eye" : "eye.slash", help: isEnabled ? "Hide" : "Show", action: onToggle)
-                IconButton(symbol: "minus", help: "Remove", action: onRemove)
+                HStack(spacing: 0) {
+                    if let accessory { accessory }
+                    IconButton(symbol: isEnabled ? "eye" : "eye.slash", help: isEnabled ? "Hide" : "Show", action: onToggle)
+                    IconButton(symbol: "minus", help: "Remove", action: onRemove)
+                }
+                .frame(height: 26)
             }
             // Extra controls line up under the hex field.
             extra

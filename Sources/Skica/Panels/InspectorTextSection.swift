@@ -58,23 +58,28 @@ struct TextSection: View {
                 HexField(color: shared(styles, \.color) ?? first.color) { color in setColor(color) }
             }
 
-            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
-                GridRow {
-                    NumberField(.symbol("character"), help: "Letter spacing", value: shared(styles, \.letterSpacing)) { spacing in
-                        actions.applyStyle("Change Letter Spacing") { style in
-                            var style = style
-                            style.letterSpacing = spacing
-                            return style
-                        }
-                    }
-                    LineHeightField(value: shared(styles) { $0.lineHeight ?? -1 }.flatMap { $0 < 0 ? nil : $0 }) { height in
-                        actions.applyStyle("Change Line Height") { style in
-                            var style = style
-                            style.lineHeight = height
-                            return style
-                        }
+            HStack(alignment: .top, spacing: 6) {
+                NumberField(nil, help: "Letter spacing", value: shared(styles, \.letterSpacing), label: "Letter") { spacing in
+                    actions.applyStyle("Change Letter Spacing") { style in
+                        var style = style
+                        style.letterSpacing = spacing
+                        return style
                     }
                 }
+                LineHeightField(value: shared(styles) { $0.lineHeight ?? -1 }.flatMap { $0 < 0 ? nil : $0 },
+                                automatic: (first.fontSize * 1.2).rounded()) { height in
+                    actions.applyStyle("Change Line Height") { style in
+                        var style = style
+                        style.lineHeight = height
+                        return style
+                    }
+                }
+                LabeledField(label: "Box") {
+                    SizingButtons(sizing: shared(contents, \.sizing)) { sizing in
+                        actions.updateContent("Change Text Sizing") { $0.sizing = sizing }
+                    }
+                }
+                .frame(width: 88)
             }
 
             HStack(spacing: 2) {
@@ -95,13 +100,6 @@ struct TextSection: View {
                     }
                 }
                 .background(styles.allSatisfy(\.underline) ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 5))
-            }
-
-            MenuField(prefix: .symbol("arrow.left.and.right.text.vertical"),
-                      title: shared(contents, \.sizing)?.title ?? "Mixed",
-                      options: TextContent.Sizing.allCases.map(\.title)) { title in
-                guard let sizing = TextContent.Sizing.allCases.first(where: { $0.title == title }) else { return }
-                actions.updateContent("Change Text Sizing") { $0.sizing = sizing }
             }
         }
     }
@@ -128,16 +126,67 @@ struct TextSection: View {
     }
 }
 
+/// How the text box follows its text: growing sideways, growing down, or a fixed size.
+private struct SizingButtons: View {
+    let sizing: TextContent.Sizing?
+    let choose: (TextContent.Sizing) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(TextContent.Sizing.allCases, id: \.self) { option in
+                Button { choose(option) } label: {
+                    Image(systemName: option.symbolName)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(option == sizing ? .primary : .secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(option == sizing ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 5))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(option.help)
+                .accessibilityLabel(option.title)
+            }
+        }
+        .padding(2)
+        .frame(height: 26)
+        .background(SwiftUI.Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+private extension TextContent.Sizing {
+    var symbolName: String {
+        switch self {
+        case .autoWidth: "arrow.left.and.right"
+        case .autoHeight: "arrow.up.and.down"
+        case .fixed: "square"
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .autoWidth: "Auto width: the box grows sideways with the text"
+        case .autoHeight: "Auto height: the text wraps and the box grows down"
+        case .fixed: "Fixed size: the box keeps its size"
+        }
+    }
+}
+
 /// Line height in points; empty means the font's own ("Auto").
 private struct LineHeightField: View {
     let value: Double?
+    /// Where dragging and ↑/↓ start from while the height is automatic.
+    let automatic: Double
     let commit: (Double?) -> Void
 
     @State private var text = ""
     @State private var isFocused = false
 
     var body: some View {
-        FieldBox(prefix: .symbol("arrow.up.and.down.text.horizontal"), isFocused: isFocused) {
+        LabeledField(label: "Line", scrub: ScrubHandle(value: value ?? automatic) { commit(max($0, 1)) }) { field }
+    }
+
+    private var field: some View {
+        FieldBox(prefix: nil, isFocused: isFocused) {
             KeyTextField(
                 text: $text,
                 placeholder: "Auto",
@@ -145,7 +194,7 @@ private struct LineHeightField: View {
                 isBordered: false,
                 onSubmit: submit,
                 onStep: { direction, large in
-                    let current = value ?? 20
+                    let current = value ?? automatic
                     commit(max(current + Double(direction) * (large ? 10 : 1), 1))
                     return true
                 },

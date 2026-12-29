@@ -27,6 +27,7 @@ public final class DocumentEditor {
     @ObservationIgnored private var observers: [(Change) -> Void] = []
     @ObservationIgnored private var liveEdit: LiveEdit?
     @ObservationIgnored private var lastEntry: UndoEntry?
+    @ObservationIgnored private var isMergingEdits = false
 
     public init(document: Document) {
         self.document = document
@@ -169,6 +170,17 @@ public final class DocumentEditor {
         lastEntry = nil
     }
 
+    /// Until `endMergingEdits`, all edits become one undo step, e.g. while a value is dragged.
+    public func beginMergingEdits() {
+        lastEntry = nil
+        isMergingEdits = true
+    }
+
+    public func endMergingEdits() {
+        lastEntry = nil
+        isMergingEdits = false
+    }
+
     // MARK: Undo
 
     private final class UndoEntry {
@@ -198,7 +210,7 @@ public final class DocumentEditor {
     private static let coalescingWindow: TimeInterval = 1.5
 
     private func record(_ patch: Patch, name: String, key: String?, selectionBefore: [LayerID]) {
-        if let key, let last = lastEntry, last.key == key, Date().timeIntervalSince(last.time) < Self.coalescingWindow {
+        if let last = lastEntry, isMergingEdits || (key != nil && last.key == key && Date().timeIntervalSince(last.time) < Self.coalescingWindow) {
             last.patch = last.patch.then(patch)
             last.time = Date()
             last.selectionAfter = selection

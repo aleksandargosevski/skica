@@ -27,6 +27,7 @@ extension DocumentWindowController {
         case .detachSharedStyle: editor.detachSharedStyle()
         case .applyColor: showColorPicker()
         case .addColorToPalette: addSelectionColorToPalette()
+        case .colorSchemes: showColorSchemes()
         default: break
         }
     }
@@ -91,9 +92,16 @@ extension DocumentWindowController {
         }
         let items = swatches.map { swatch in
             PaletteItem(id: swatch.id.rawValue, title: swatch.name, subtitle: swatch.color.hex, symbol: "circle.fill",
-                        run: { [weak self] in self?.editor.applyColor(swatch.color) })
+                        run: { [weak self] in self?.editor.applyColor(swatch.linkedColor) })
         }
         showPicker(items, placeholder: "Apply color…")
+    }
+
+    /// Schemes open over the layers list, so the canvas shows the one being tried.
+    private func showColorSchemes() {
+        let view = ColorSchemesView(editor: editor, selectionColor: selectionColor) { [weak self] in self?.closeOverlay() }
+            .padding(12)
+        showOverlay(AnyView(view), alignment: .topLeading, onClose: { [weak self] in self?.editor.cancelLiveEdit() })
     }
 
     private func showPicker(_ items: [PaletteItem], placeholder: String) {
@@ -103,13 +111,18 @@ extension DocumentWindowController {
 
     /// The first fill color (or text color) of the selection goes into the palette.
     private func addSelectionColorToPalette() {
-        guard let layer = editor.selectedLayers.first else { return NSSound.beep() }
-        let color = layer.textContent?.leadingStyle.color ?? layer.style.fills.first(where: { $0.isEnabled && $0.gradient == nil })?.color
-        guard let color else {
+        guard !editor.selection.isEmpty else { return NSSound.beep() }
+        guard let color = selectionColor else {
             showMessage("The selection has no solid color to add.")
             return NSSound.beep()
         }
         editor.addSwatch(color)
         showMessage("Added \(color.hex) to the palette")
+    }
+
+    /// The text color or first solid fill of the first selected layer.
+    private var selectionColor: SkicaCore.Color? {
+        guard let layer = editor.selectedLayers.first else { return nil }
+        return layer.textContent?.leadingStyle.color ?? layer.style.fills.first { $0.isEnabled && $0.gradient == nil }?.color
     }
 }

@@ -12,6 +12,8 @@ enum FieldPrefix {
 struct FieldBox<Content: View>: View {
     var prefix: FieldPrefix?
     var isFocused: Bool
+    /// Makes the prefix change the value by dragging.
+    var scrub: ScrubHandle?
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -40,11 +42,34 @@ struct FieldBox<Content: View>: View {
                 .strokeBorder(isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(SwiftUI.Color.primary.opacity(0.06)), lineWidth: isFocused ? 1.5 : 1)
         )
         .animation(.easeOut(duration: 0.12), value: isFocused)
+        .overlay(alignment: .leading) {
+            if prefix != nil, let scrub { scrub.frame(width: 23) }
+        }
+    }
+}
+
+/// A field with a small label below it; dragging the label changes the value.
+struct LabeledField<Content: View>: View {
+    let label: String
+    var scrub: ScrubHandle?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 3) {
+            content
+            Text(label)
+                .font(.system(size: 9.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .overlay { scrub }
+        }
     }
 }
 
 /// A number input: arithmetic (`100/3`, `+20`, `*2`), ↑/↓ steps by 1 (10 with shift),
-/// ↩ or ⇥ apply, esc or clicking away discard. nil shows "Mixed".
+/// ↩ or ⇥ apply, esc or clicking away discard. nil shows "Mixed". Dragging the prefix or the
+/// label changes the value too.
 struct NumberField: View {
     let prefix: FieldPrefix?
     let help: String
@@ -54,14 +79,17 @@ struct NumberField: View {
     var suffix: String?
     /// Shown when there is no single value.
     var placeholder = "Mixed"
+    /// Shown below the field.
+    var label: String?
     let commit: (Double) -> Void
 
     @State private var text = ""
     @State private var isFocused = false
 
     init(_ prefix: FieldPrefix?, help: String, value: Double?, minimum: Double? = nil, maximum: Double? = nil,
-         suffix: String? = nil, placeholder: String = "Mixed", commit: @escaping (Double) -> Void) {
+         suffix: String? = nil, placeholder: String = "Mixed", label: String? = nil, commit: @escaping (Double) -> Void) {
         self.placeholder = placeholder
+        self.label = label
         self.prefix = prefix
         self.help = help
         self.value = value
@@ -72,7 +100,17 @@ struct NumberField: View {
     }
 
     var body: some View {
-        FieldBox(prefix: prefix, isFocused: isFocused) {
+        if let label {
+            LabeledField(label: label, scrub: scrub) { field }
+        } else {
+            field
+        }
+    }
+
+    private var scrub: ScrubHandle { ScrubHandle(value: value, onChange: apply) }
+
+    private var field: some View {
+        FieldBox(prefix: prefix, isFocused: isFocused, scrub: scrub) {
             KeyTextField(
                 text: $text,
                 placeholder: value == nil ? placeholder : "",
@@ -129,12 +167,15 @@ struct NumberField: View {
 /// A hex color input (`#FF6600`, `f60`, `#FF660080`).
 struct HexField: View {
     let color: SkicaCore.Color
+    var showsOpacity = true
     let commit: (SkicaCore.Color) -> Void
 
+    @Environment(DocumentEditor.self) private var editor: DocumentEditor?
     @State private var text = ""
     @State private var isFocused = false
 
     var body: some View {
+        let swatch = editor?.document.swatch(of: color)
         FieldBox(prefix: nil, isFocused: isFocused) {
             KeyTextField(
                 text: $text,
@@ -145,11 +186,20 @@ struct HexField: View {
                 onTab: submit,
                 onFocusChange: { isFocused = $0 }
             )
-            .frame(minWidth: 50)
-            Text("\(Int((Double(color.alpha) / 255 * 100).rounded()))%")
-                .font(.system(size: 10).monospacedDigit())
-                .foregroundStyle(.tertiary)
-                .fixedSize()
+            .frame(minWidth: showsOpacity ? 50 : 30)
+            if showsOpacity, let swatch {
+                Text(swatch.name)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .help("Follows the palette color \(swatch.name)")
+            }
+            if showsOpacity, swatch == nil || color.alpha < 255 {
+                Text("\(Int((Double(color.alpha) / 255 * 100).rounded()))%")
+                    .font(.system(size: 10).monospacedDigit())
+                    .foregroundStyle(.tertiary)
+                    .fixedSize()
+            }
         }
         .onAppear { text = Self.display(color) }
         .onChange(of: color) { text = Self.display(color) }
@@ -173,17 +223,21 @@ struct HexField: View {
     }
 }
 
-/// A rounded color chip with a checkerboard behind transparent colors; opens the color panel.
+/// A rounded color chip with a checkerboard behind transparent colors; opens the color picker.
 struct ColorSwatch: View {
     let color: SkicaCore.Color
     /// Shown instead of the plain color, e.g. a gradient preview.
     var style: AnyShapeStyle?
-    /// Called continuously while the color panel is used.
+    /// Set for fills, which can be gradients.
+    var fillEditing: FillEditing?
+    /// Called continuously while the color picker is used.
     let onChange: (SkicaCore.Color) -> Void
+
+    @State private var isOpen = false
 
     var body: some View {
         Button {
-            ColorPanelBridge.shared.open(color, onChange: onChange)
+            isOpen.toggle()
         } label: {
             ZStack {
                 Checkerboard()
@@ -195,10 +249,13 @@ struct ColorSwatch: View {
         }
         .buttonStyle(.plain)
         .help("Choose color")
+        .popover(isPresented: $isOpen, arrowEdge: .leading) {
+            ColorPicker(color: color, fillEditing: fillEditing, onChange: onChange)
+        }
     }
 }
 
-private struct Checkerboard: View {
+struct Checkerboard: View {
     var body: some View {
         Canvas { context, size in
             let cell: CGFloat = 4
@@ -232,29 +289,6 @@ struct IconButton: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(help)
-    }
-}
-
-/// Sends changes from the shared color panel to whichever swatch opened it last.
-final class ColorPanelBridge: NSObject {
-    static let shared = ColorPanelBridge()
-    private var onChange: ((SkicaCore.Color) -> Void)?
-
-    func open(_ color: SkicaCore.Color, onChange: @escaping (SkicaCore.Color) -> Void) {
-        let panel = NSColorPanel.shared
-        self.onChange = nil
-        panel.showsAlpha = true
-        panel.isContinuous = true
-        panel.color = NSColor(cgColor: color.cgColor) ?? .white
-        panel.setTarget(self)
-        panel.setAction(#selector(colorChanged(_:)))
-        self.onChange = onChange
-        panel.orderFront(nil)
-    }
-
-    @objc private func colorChanged(_ panel: NSColorPanel) {
-        guard let color = SkicaCore.Color(cgColor: panel.color.cgColor) else { return }
-        onChange?(color)
     }
 }
 

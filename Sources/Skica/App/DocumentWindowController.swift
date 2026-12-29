@@ -17,6 +17,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
        perform: { [weak self] command in self?.perform(command) }))
     private let splitView = NSSplitView()
     private var overlayHost: NSView?
+    private var onOverlayClose: (() -> Void)?
     /// Widths of the side panels; dragging a divider changes them for every window from then on.
     private var panelWidths = PanelWidths.load()
     private var lastCommandLine: String?
@@ -142,7 +143,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
         case .toggleMask: editor.maskSelection()
         case .createSymbol, .insertSymbol, .swapSymbol, .goToMaster, .detachSymbol, .resetOverrides,
              .createSharedStyle, .applySharedStyle, .updateSharedStyle, .resetToSharedStyle, .detachSharedStyle,
-             .applyColor, .addColorToPalette:
+             .applyColor, .addColorToPalette, .colorSchemes:
             performAssetCommand(command)
         case .exportSelection: exportSelection()
         case .exportMarked: exportMarked()
@@ -608,8 +609,9 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
         showOverlay(AnyView(ShortcutsView(keymap: keymap)), alignment: .center)
     }
 
-    func showOverlay(_ content: AnyView, alignment: Alignment) {
+    func showOverlay(_ content: AnyView, alignment: Alignment, onClose: (() -> Void)? = nil) {
         closeOverlay()
+        onOverlayClose = onClose
         guard let contentView = window?.contentView else { return }
         let root = ZStack(alignment: alignment) {
             SwiftUI.Color.black.opacity(0.001)
@@ -633,6 +635,8 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSSp
         guard let host = overlayHost else { return }
         overlayHost = nil
         host.removeFromSuperview()
+        onOverlayClose?()
+        onOverlayClose = nil
         window?.makeFirstResponder(canvas)
     }
 
@@ -868,7 +872,7 @@ extension CommandID {
         case .createSymbol, .insertSymbol, .swapSymbol, .goToMaster: "diamond"
         case .detachSymbol: "diamond.bottomhalf.filled"
         case .resetOverrides: "arrow.uturn.backward"
-        case .createSharedStyle, .applySharedStyle, .updateSharedStyle, .resetToSharedStyle, .detachSharedStyle: "paintpalette"
+        case .createSharedStyle, .applySharedStyle, .updateSharedStyle, .resetToSharedStyle, .detachSharedStyle, .colorSchemes: "paintpalette"
         case .applyColor, .addColorToPalette: "circle.fill"
         case .exportSelection, .exportMarked: "square.and.arrow.up"
         case .exportPagePDF: "doc.richtext"

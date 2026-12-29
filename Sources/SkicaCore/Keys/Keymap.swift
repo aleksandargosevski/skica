@@ -91,6 +91,7 @@ public enum KeymapPreset: String, Codable, CaseIterable, Sendable {
         .detachSymbol: ["cmd+opt+b"],
         .applySharedStyle: ["cmd+shift+y"],
         .applyColor: ["c"],
+        .colorSchemes: ["g c"],
         .newPage: ["cmd+opt+n"],
         .nextPage: ["pagedown"],
         .previousPage: ["pageup"],

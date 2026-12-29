@@ -40,6 +40,19 @@ import Testing
         #expect(!undo.canUndo)
     }
 
+    @Test func draggingAValueIsOneStep() {
+        editor.select([fixture.oval])
+        editor.nudge(dx: 10, dy: 0)
+        editor.beginMergingEdits()
+        for x in [700.0, 710, 720] { editor.updateSelection("Change X") { $0.frame.x = x } }
+        editor.endMergingEdits()
+        editor.updateSelection("Change X") { $0.frame.x = 800 }
+        undo.undo()
+        #expect(ovalX == 720)
+        undo.undo()
+        #expect(ovalX == 610)
+    }
+
     @Test func otherEditsEndTheMerge() {
         editor.select([fixture.oval])
         editor.nudge(dx: 10, dy: 0)
