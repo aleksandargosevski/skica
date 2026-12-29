@@ -46,7 +46,8 @@ swift scripts/make-icon.swift   # regenerate Resources/AppIcon.icns from Resourc
 5,000 layers.
 
 To check the canvas without screen recording access, write the sample document's window to a PNG,
-optionally after running commands (by `CommandID` name, plus `undo`, `redo` and `nudge`):
+optionally after running commands (by `CommandID` name, plus `undo`, `redo`, `nudge` and others listed in
+`DebugSnapshot.swift`, such as mouse clicks):
 
 ```sh
 SKICA_DEBUG_SNAPSHOT=/tmp/skica.png SKICA_DEBUG_COMMANDS=toolStar,enterSelection \
@@ -119,7 +120,13 @@ Rendering tests can save what they draw with `SKICA_RENDER_OUTPUT=/tmp/render.pn
   and shows "modified" when a layer differs; **Update Style from Layer** changes every layer using it.
   Text layers get text styles (font, size, color, spacing, alignment).
 - **Colors**: with nothing selected the inspector shows the palette and the shared styles. `c` applies a
-  palette color, and the command line takes `$name` wherever a color goes.
+  palette color, and the command line takes `$name` wherever a color goes. Layers follow the palette
+  colors they use: change the palette color and they change too. **Link Matching Colors** does the same for
+  colors that already look exactly like one.
+- **Color schemes** (`g c`): 50 built-in schemes, or type or pick a color to get schemes that go with it
+  (analogous, complementary, triadic… in light and dark). ↑/↓ tries them on the canvas, `↩` keeps one,
+  `esc` goes back. A scheme fills the palette with eight colors (primary, secondary, accent, background,
+  surface, border, text, muted), so switching schemes recolors everything that uses them.
 
 ## Fonts
 
@@ -198,7 +205,8 @@ Press `?` in the app for the full list, or `⌘P` to search commands, layers and
 | `⇧A`, `⌥⇧A` | add a stack (auto layout) to the selection or the selected container; remove it |
 | `⌃⌘M` | mask: the bottom selected layer clips the others (one layer: toggle) |
 | `⌥⌘K`, `s`, `g s`, `⌥⌘B` | create symbol, insert symbol, go to master (or double-click an instance), detach |
-| `⇧⌘Y`, `c` | apply a shared style, apply a palette color (also `fill $brand` and `style Card` after `:`) |
+| `g c` | color schemes |
+| `⇧⌘Y`, `c` | apply a shared style, apply a palette color (also `fill $primary` and `style Card` after `:`) |
 | `e`, double-click an image | crop: drag edges to crop, drag inside or arrows to move the image, `esc`/`↩` done (inspector: Reset Crop) |
 | `⌥A` `⌥H` `⌥D`, `⌥W` `⌥V` `⌥S` | align left, horizontal centers, right; top, vertical centers, bottom (one layer: to its artboard) |
 | `⌃⌥H`, `⌃⌥V` | distribute horizontally, vertically; the inspector's ↔ ↕ fields (or `:distribute h 16`) set an exact gap |
@@ -222,6 +230,7 @@ Press `?` in the app for the full list, or `⌘P` to search commands, layers and
 | `⌘⌥1`, `⌘⌥2`, `⌘.` | layers, inspector, canvas only (drag the dividers to resize them) |
 | drag rows in the layers list | reorder, or move into and out of groups and artboards |
 | `g l`, `g i` | go to layers, go to inspector (fields take `100/3`, `+20`; ↑/↓ step) |
+| drag a field's icon or label | change the number (`⇧` ×10) |
 | `⌘⇧E`, `⌘⌥⇧E`, `⌘⇧C`, `⌘⌥⇧C` | export selection, export marked layers, copy as PNG, copy as SVG |
 | `⌘P`, `⌘K`, `?` | command palette, actions for the selection, shortcut list |
 | `space` + drag/arrows, two-finger scroll | pan |
@@ -237,5 +246,6 @@ Shortcuts can be changed in `~/.config/skica/keybindings.json`:
 
 A `.skica` file is a zip archive with `document.json` (a `version`, the `pages` in order, and all
 `layers` keyed by ID) and `images/<sha256>.<ext>` for bitmaps. Containers list their `children` bottom
-to top, and child frames are relative to their parent. Colors are `#RRGGBB` or `#RRGGBBAA`. Fields added
-after format 1 have defaults, so older files keep opening.
+to top, and child frames are relative to their parent. Colors are `#RRGGBB` or `#RRGGBBAA`, followed by
+`@<swatch ID>` when they follow a palette color (format 2). Fields added after format 1 have defaults, so
+older files keep opening; versions before format 2 cannot open newer files.

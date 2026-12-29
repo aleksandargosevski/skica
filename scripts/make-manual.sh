@@ -40,15 +40,15 @@ shot palette "commandPalette" window
 shot shortcuts "showShortcuts" window
 shot hints "hintSelect" window
 shot size-prompt "select:Hero,editGeometry,type:1360x480 @ 40,112" window
-shot command-line "select:Card,zoomToSelection,commandLine,type:r 24; fill \$brand; shadow 0 8 24 #0002" window
+shot command-line "select:Card,zoomToSelection,commandLine,type:r 24; fill \$primary; shadow 0 8 24 #0002" window
 shot selection "select:Card 1,zoomToSelection" window
 shot inspector-style "select:Card" inspector 1560
 shot inspector-text "select:Headline" inspector 1560
 shot crop "cropDemo,zoomToSelection" window
 shot edit-points "pasteSVG,enterSelection,selectNext,editPoints,zoomToSelection,zoomOut" canvas
 shot inspector-symbol "select:Get Started Button" inspector 560
-shot inspector-assets "" inspector 900
-shot inspector-align "select:Card 1|Card 2|Card 3" inspector 300
+shot inspector-assets "" inspector 1300
+shot inspector-align "select:Card 1|Card 2|Card 3" inspector 480
 shot inspector-stack "select:Menu" inspector 1040
 shot inspector-export "select:App Icon" inspector 1560
 shot svg-paste "pasteSVG,zoomToSelection" window

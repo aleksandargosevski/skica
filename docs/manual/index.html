@@ -92,7 +92,8 @@ When in doubt, look down.</p>
 <p><b>Resize the columns</b> by dragging the thin dividers between them. Each panel can be as wide as half the window;
 the widths are remembered for every window. <kbd>⌘⌥1</kbd> shows or hides the layers, <kbd>⌘⌥2</kbd> the inspector,
 and <kbd>g l</kbd> / <kbd>g i</kbd> move the keyboard focus to them (inspector fields accept arithmetic such as
-<code>100/3</code> or <code>+20</code>; <kbd>↑</kbd>/<kbd>↓</kbd> step by 1, with <kbd>⇧</kbd> by 10; <kbd>esc</kbd> returns to the canvas).</p>
+<code>100/3</code> or <code>+20</code>; <kbd>↑</kbd>/<kbd>↓</kbd> step by 1, with <kbd>⇧</kbd> by 10; <kbd>esc</kbd> returns to the canvas).
+Dragging a field's icon or label sideways changes the number too.</p>
 </section>
 
 <!-- ===================================================================== -->
@@ -143,7 +144,7 @@ selects that layer. <kbd>⌘K</kbd> shows only the actions for the current selec
 <h3>The command line</h3>
 <p><kbd>:</kbd> opens a command line that changes the selection in words: <code>w 200; fill #ff6600; border 2 #000 inside</code>.
 Commands are separated by <code>;</code>, numbers can be relative (<code>w +20</code>, <code>h *2</code>), colors can name palette
-swatches (<code>fill $brand</code>). <kbd>.</kbd> repeats the last command line on the new selection. See the
+swatches (<code>fill $primary</code>). <kbd>.</kbd> repeats the last command line on the new selection. See the
 <a href="#commandline">command line reference</a> for every command.</p>
 <figure class="wide"><img src="images/command-line.png" alt="Command line"><figcaption>Rounding, filling and adding a shadow to a card in one line.</figcaption></figure>
 
@@ -206,8 +207,8 @@ X Post, YouTube Thumbnail and App Icon.</p>
   <div>
     <p>The inspector edits position, size, rotation, opacity and corner radius at the top, then:</p>
     <dl>
-      <dt>Fill</dt><dd>Any number of fills: solid colors or linear and radial gradients with their own stops. Click a swatch for the color panel; type hex values directly.</dd>
-      <dt>Border</dt><dd>Width, color, position (inside, center, outside), dashes, caps and joins.</dd>
+      <dt>Fill</dt><dd>Any number of fills: solid colors or linear and radial gradients with their own stops. Click a swatch for the color picker, which switches between them; type hex values directly.</dd>
+      <dt>Border</dt><dd>Color, position (inside, center, outside) and width; <b>⋯</b> shows dashes, caps and joins.</dd>
       <dt>Shadow and Inner Shadow</dt><dd>Offset, blur, spread and color; several can be stacked.</dd>
       <dt>Effects</dt><dd>Layer blur and blend mode (multiply, screen, overlay…).</dd>
       <dt>Export</dt><dd>Export sizes and formats for the layer, see <a href="#export">Export</a>.</dd>
@@ -318,7 +319,10 @@ To make a sharp turn between two curves, <kbd>⌥</kbd>-drag (or drag from the l
     the style) and <b>Reset to Style</b>. Text layers get text styles: font, size, color, spacing and alignment.</p>
     <p>With nothing selected, the inspector shows the document's <b>colors</b> and shared styles. Add colors with <b>+</b> or
     <b>Symbols → Add Color to Palette</b>; rename them in place. <kbd>C</kbd> applies a palette color to the selection, and the
-    command line takes <code>$name</code> wherever a color goes: <code>fill $brand</code>, <code>border 2 $ink</code>.</p>
+    command line takes <code>$name</code> wherever a color goes: <code>fill $primary</code>, <code>border 2 $text</code>.
+    Layers follow the palette colors they use, so changing a palette color changes them too.</p>
+    <p><b>Color schemes</b> (<kbd>G</kbd> <kbd>C</kbd>) fill the palette with colors that go together. Choose a built-in one, or type or
+    pick a color to get schemes made from it. <kbd>↑</kbd> <kbd>↓</kbd> try them on the canvas, <kbd>↩</kbd> keeps one and <kbd>esc</kbd> goes back.</p>
   </div>
 </div>
 </section>
@@ -386,9 +390,9 @@ numbers like <code>+20</code> or <code>*2</code> change each layer's own value. 
   <tr><td><code>r</code></td><td><code>r 8</code></td><td>Corner radius</td></tr>
   <tr><td><code>rot</code></td><td><code>rot 45</code></td><td>Rotation in degrees</td></tr>
   <tr><td><code>op</code></td><td><code>op 50</code></td><td>Opacity in percent</td></tr>
-  <tr><td><code>fill</code></td><td><code>fill #ff6600</code>, <code>fill $brand</code>, <code>fill none</code></td><td>First fill</td></tr>
+  <tr><td><code>fill</code></td><td><code>fill #ff6600</code>, <code>fill $primary</code>, <code>fill none</code></td><td>First fill</td></tr>
   <tr><td><code>border</code></td><td><code>border 2 #000 inside</code>, <code>border none</code></td><td>Border width, color and position</td></tr>
-  <tr><td><code>shadow</code></td><td><code>shadow 0 4 12 #0003</code>, <code>shadow 0 8 24 4 $ink</code></td><td>Drop shadow: x y blur [spread] [color]</td></tr>
+  <tr><td><code>shadow</code></td><td><code>shadow 0 4 12 #0003</code>, <code>shadow 0 8 24 4 $text</code></td><td>Drop shadow: x y blur [spread] [color]</td></tr>
   <tr><td><code>blur</code></td><td><code>blur 8</code>, <code>blur none</code></td><td>Layer blur</td></tr>
   <tr><td><code>blend</code></td><td><code>blend multiply</code></td><td>Blend mode</td></tr>
   <tr><td><code>name</code></td><td><code>name Header</code></td><td>Rename</td></tr>
@@ -589,6 +593,7 @@ Restart Skica after editing; problems with the file are reported at launch.</p>
 <tr><td>Detach from Shared Style</td><td><span class="none">⌘P</span></td><td></td></tr>
 <tr><td>Apply Color from Palette…</td><td><kbd>C</kbd></td><td></td></tr>
 <tr><td>Add Color to Palette</td><td><span class="none">⌘P</span></td><td></td></tr>
+<tr><td>Color Schemes…</td><td><kbd>G C</kbd></td><td></td></tr>
 </tbody>
 <tbody><tr class="category"><th colspan="3">View</th></tr>
 <tr><td>Zoom In</td><td><kbd>⌘=</kbd> <kbd>⇧⌘+</kbd></td><td><kbd>+</kbd> <kbd>⌘=</kbd> <kbd>⇧⌘+</kbd></td></tr>
