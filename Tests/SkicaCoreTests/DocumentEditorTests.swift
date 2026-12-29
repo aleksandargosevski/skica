@@ -103,6 +103,12 @@ import Testing
         #expect(editor.selection == [id])
     }
 
+    @Test(arguments: [Tool.rectangle, .oval, .polygon, .star])
+    func newShapesHaveOnlyAFill(tool: Tool) throws {
+        let style = try #require(tool.makeLayer(from: .zero, to: CGPoint(x: 10, y: 10))).style
+        #expect(style == Style(fills: [Fill(Tool.defaultFill)]))
+    }
+
     @Test func pastesIntoTheSelectedArtboard() {
         let clipboard = LayerClipboard(copying: [fixture.oval], from: editor.document)
         editor.select([fixture.artboard])

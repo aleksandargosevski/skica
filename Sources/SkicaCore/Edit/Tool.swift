@@ -39,7 +39,7 @@ public enum Tool: String, CaseIterable, Sendable {
             x: min(start.x, end.x), y: min(start.y, end.y),
             width: abs(end.x - start.x), height: abs(end.y - start.y)
         ))
-        let shapeStyle = Style(fills: [Fill(Self.defaultFill)], borders: [Border(Self.defaultBorder)])
+        let shapeStyle = Style(fills: [Fill(Self.defaultFill)])
         switch self {
         case .select, .pen:
             return nil
